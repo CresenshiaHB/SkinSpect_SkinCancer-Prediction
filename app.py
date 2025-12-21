@@ -15,7 +15,7 @@ MODELS_CONFIG = {
 }
 
 IMG_SIZE = 224
-THRESHOLD = 0.99 
+THRESHOLD = 0.995
 
 st.set_page_config(
     page_title="Skin Cancer Detector",
@@ -128,6 +128,7 @@ st.markdown("""
 It does not replace professional medical diagnosis or advice.
 </p>
 """, unsafe_allow_html=True)
+
 
 
 
