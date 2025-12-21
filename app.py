@@ -86,7 +86,9 @@ if uploaded_file:
     st.image(image, use_column_width=True)
 
     img_array = preprocess_image(image)
-    preds = model.predict(img_array, verbose=0)[0]
+
+    with st.spinner("Analyzing image..."):
+        preds = get_ensemble_prediction(img_array)
 
     p_benign = float(preds[0])
     p_malignant = float(preds[1])
@@ -126,5 +128,6 @@ st.markdown("""
 It does not replace professional medical diagnosis or advice.
 </p>
 """, unsafe_allow_html=True)
+
 
 
