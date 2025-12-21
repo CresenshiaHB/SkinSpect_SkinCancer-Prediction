@@ -85,16 +85,19 @@ if uploaded_file:
     image = Image.open(uploaded_file)
     st.image(image, use_column_width=True)
 
-    with st.spinner("Analyzing The Image..."):
-        img_array = preprocess_image(image)
-        avg_preds = get_ensemble_prediction(img_array)
+    img_array = preprocess_image(image)
+    preds = model.predict(img_array, verbose=0)[0]
 
-    p_benign = float(avg_preds[0])
-    p_malignant = float(avg_preds[1])
+    p_benign = float(preds[0])
+    p_malignant = float(preds[1])
 
-    st.markdown('<div class="section-card"><h3>🔍 Ensemble Result</h3></div>', unsafe_allow_html=True)
+    st.markdown("""
+    <div class="section-card">
+        <h3>🔍 Prediction Result</h3>
+    </div>
+    """, unsafe_allow_html=True)
 
-   if p_malignant >= THRESHOLD:
+    if p_malignant >= THRESHOLD:
         st.error("""
         ⚠️ **Malignant (Potentially Cancerous)**
 
@@ -123,4 +126,5 @@ st.markdown("""
 It does not replace professional medical diagnosis or advice.
 </p>
 """, unsafe_allow_html=True)
+
 
