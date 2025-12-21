@@ -7,10 +7,7 @@ import os
 import gdown
 import gc
 
-# ======================
-# CONFIG & MODEL IDS
-# ======================
-# Daftar ID Google Drive untuk ke-3 model Anda
+# === Configuration & Load The Model ===
 MODELS_CONFIG = {
     "resnet_95_fold_1.h5": "1EGG-PcaK7Cz9r_coCKzb4UyL7bTOZefQ",
     "resnet_95_fold_2.h5": "1NtetSzivMd4OegL7vHXD4UKHRHZQqIVW",
@@ -18,18 +15,15 @@ MODELS_CONFIG = {
 }
 
 IMG_SIZE = 224
-# Menggunakan Threshold Ajaib hasil tuning Anda (0.69)
-THRESHOLD = 0.69 
+THRESHOLD = 0.99 
 
 st.set_page_config(
-    page_title="Skin Cancer Detector (Ensemble)",
+    page_title="Skin Cancer Detector",
     page_icon="🩺",
     layout="centered"
 )
 
-# ======================
-# CUSTOM CSS (Tetap sama)
-# ======================
+# === Custom CSS ===
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap');
@@ -40,64 +34,48 @@ p, li { color: #577C8E; font-size: 15px; }
 </style>
 """, unsafe_allow_html=True)
 
-# ======================
-# HELPER FUNCTIONS
-# ======================
-
 def download_models():
-    """Mengunduh semua model jika belum ada di lokal."""
     for filename, gdrive_id in MODELS_CONFIG.items():
         if not os.path.exists(filename):
-            with st.spinner(f"Downloading {filename}..."):
-                url = f"https://drive.google.com/uc?id={gdrive_id}"
-                gdown.download(url, filename, quiet=False)
-
+            url = f"https://drive.google.com/uc?id={gdrive_id}"
+            gdown.download(url, filename, quiet=True)
+            
 def preprocess_image(img: Image.Image):
     img = img.convert("RGB")
     img = img.resize((IMG_SIZE, IMG_SIZE))
     img = np.array(img).astype(np.float32)
-    img = preprocess_input(img)  # 🔥 Wajib untuk ResNet50
+    img = preprocess_input(img)
     return np.expand_dims(img, axis=0)
 
-# ======================
-# ENSEMBLE PREDICTION ENGINE
-# ======================
+# === Prediction ===
 def get_ensemble_prediction(img_array):
-    """
-    Memuat model satu per satu untuk menghemat RAM.
-    Menggabungkan hasil prediksi dari 3 fold.
-    """
     download_models()
     all_preds = []
     
     progress_bar = st.progress(0)
     for i, filename in enumerate(MODELS_CONFIG.keys()):
-        # 1. Load Model
+        # Load Model
         model = tf.keras.models.load_model(filename)
         
-        # 2. Predict (Single image)
+        # Predict (Single image)
         preds = model.predict(img_array, verbose=0)[0]
         all_preds.append(preds)
         
-        # 3. Cleanup Memory (Krusial untuk Streamlit Cloud)
+        # Cleanup Memory
         del model
         tf.keras.backend.clear_session()
         gc.collect()
         
         progress_bar.progress((i + 1) / 3)
     
-    # Rata-rata dari 3 fold
     avg_preds = np.mean(all_preds, axis=0)
     return avg_preds
 
-# ======================
-# UI HEADER
-# ======================
+# === Streamlit UI ===
 st.markdown("""
 <div class="section-card">
-    <h1>🩺 Skin Cancer Detection (Ensemble Mode)</h1>
-    <p>Aplikasi ini menggunakan <b>3 Model ResNet50 (Cross-Validation)</b> yang digabungkan 
-    untuk memberikan akurasi yang lebih stabil (91.36%).</p>
+    <h1>🩺 Skin Cancer Detection</h1>
+    <p>This application uses 3 ResNet50 models (Cross-Validation) that are combined to provide more stable accuracy (92.42%).</p>
 </div>
 """, unsafe_allow_html=True)
 
@@ -107,41 +85,42 @@ if uploaded_file:
     image = Image.open(uploaded_file)
     st.image(image, use_column_width=True)
 
-    # Jalankan Prediksi Ensemble
-    with st.spinner("Analyzing with Ensemble Models..."):
+    with st.spinner("Analyzing The Image..."):
         img_array = preprocess_image(image)
         avg_preds = get_ensemble_prediction(img_array)
 
-    # Sesuai training log Anda: Benign (index 0), Malignant (index 1)
     p_benign = float(avg_preds[0])
     p_malignant = float(avg_preds[1])
 
     st.markdown('<div class="section-card"><h3>🔍 Ensemble Result</h3></div>', unsafe_allow_html=True)
 
-    # Logika menggunakan Threshold Ajaib (0.69)
-    if p_malignant >= THRESHOLD:
-        st.error(f"""
+   if p_malignant >= THRESHOLD:
+        st.error("""
         ⚠️ **Malignant (Potentially Cancerous)**
-        
-        **Confidence Score:** {p_malignant:.2%}
-        Model mengindikasikan probabilitas tinggi bahwa lesi ini bersifat ganas.
-        
-        **Rekomendasi:**
-        Segera konsultasikan dengan dokter kulit atau profesional kesehatan untuk pemeriksaan lebih lanjut.
+
+        The model indicates a higher probability that this lesion may be malignant.
+        This does **not** confirm a medical diagnosis.
+
+        **Recommendation:**
+        Please consult a qualified healthcare professional or dermatologist
+        for further examination and diagnosis as soon as possible.
         """)
     else:
-        st.success(f"""
+        st.success("""
         ✅ **Benign (Non-cancerous)**
-        
-        **Confidence Score:** {p_benign:.2%}
-        Model menyarankan bahwa lesi ini kemungkinan besar jinak.
-        
-        **Rekomendasi:**
-        Tetap pantau jika terjadi perubahan bentuk atau warna. Jika ragu, hubungi dokter.
+
+        The model suggests that the lesion is more likely benign.
+        While this is generally not dangerous, it is still recommended to
+        monitor any changes in size, color, or shape over time.
+
+        **Recommendation:**
+        Seek medical advice if you notice unusual changes or symptoms.
         """)
 
 st.markdown("""
 <p style="font-size:12px; color:#577C8E; text-align:center; margin-top:40px;">
-⚠️ Tool ini hanya untuk tujuan edukasi/riset. 91.36% akurasi tidak menggantikan diagnosis medis profesional.
+⚠️ This tool is intended for educational and research purposes only.
+It does not replace professional medical diagnosis or advice.
 </p>
 """, unsafe_allow_html=True)
+
